@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Midnight Gnomad - Test Chamber</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 40px;
+            background: #ffffff;
+            color: #1f2937;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #111827;
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 15px;
+        }
+
+        .hero-banner {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 40px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin-bottom: 40px;
+        }
+
+        .card {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            padding: 24px;
+            border-radius: 8px;
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Test for Image Preservation */
+        .color-test {
+            width: 100%;
+            height: 100px;
+            background: #ef4444;
+            /* Bright Red */
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .image-caption {
+            font-size: 0.85em;
+            color: #6b7280;
+            margin-top: 8px;
+        }
+
+        /* Test for Native Dark Mode Detection */
+        .dark-section {
+            background: #111827;
+            color: #f3f4f6;
+            padding: 30px;
+            border-radius: 12px;
+            margin-top: 40px;
+        }
+
+        button {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="hero-banner">
+        <h2 style="margin:0; font-size: 2em;">Midnight Gnomad</h2>
+        <p>Inversion & Hue-Rotation Test Page</p>
+    </div>
+
+    <h1>Inversion Logic Tests</h1>
+
+    <div class="grid">
+        <!-- Text Contrast Test -->
+        <div class="card">
+            <h3 style="margin-top:0">1. Text Contrast</h3>
+            <p>This is standard dark text on a light background.</p>
+            <p><strong>Goal:</strong> Text should turn light gray/white. Background should turn dark charcoal.</p>
+        </div>
+
+        <!-- Color Preservation Test -->
+        <div class="card">
+            <h3 style="margin-top:0">2. Color Preservation</h3>
+            <div class="color-test">I AM RED</div>
+            <p class="image-caption">
+                <strong>Check:</strong> If this box turns CYAN, the hue-rotate(180deg) fix is MISSING.<br>
+                It should remain <strong>RED</strong>.
+            </p>
+        </div>
+
+        <!-- Image Handling Test -->
+        <div class="card">
+            <h3 style="margin-top:0">3. Media Handling</h3>
+            <!-- Using a colorful gradient to simulate an image -->
+            <div
+                style="background: linear-gradient(45deg, #ff0000, #00ff00, #0000ff); height: 100px; width: 100%; border-radius: 6px;">
+            </div>
+            <p class="image-caption">Gradient should retain original colors (RGB) and not invert.</p>
+        </div>
+    </div>
+
+    <h1>Native Dark Mode Test</h1>
+    <div class="dark-section">
+        <h2 style="margin-top:0; border-bottom-color: #374151;">Already Dark?</h2>
+        <p>This section is styled with a dark background <code>#111827</code>.</p>
+        <p><strong>Smart Detection:</strong> If the extension logic works, it should detect this page has mixed content
+            or handles the global body check. (Note: Since this is a section, not the body, the global extension might
+            still invert it unless the blacklist is used. This helps test the <strong>BLACKLIST</strong> button!)</p>
+        <button onclick="alert('Button Clicked!')">Test Interaction</button>
+    </div>
+
+</body>
+
+</html>

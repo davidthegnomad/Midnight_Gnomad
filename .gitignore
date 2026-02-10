@@ -1,0 +1,5 @@
+# Midnight Gnomad - Git Ignore
+midnight-gnomad-v1.1.zip
+.DS_Store
+node_modules/
+.env

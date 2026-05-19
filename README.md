@@ -29,9 +29,11 @@
 ## Development
 
 *   `manifest.json`: Extension configuration (Manifest V3).
-*   `content.js`: The core engine that injects CSS and handles logic.
-*   `popup.html` / `popup.js`: The user interface logic.
-*   `demo.html`: A local test page to verify inversion and color preservation logic.
+*   `content.js`: Injects inversion CSS and reconciles with storage + native-dark detection.
+*   `lib/darkDetect.js` / `lib/colorUtils.js`: Heuristics for sites that are already dark (meta `color-scheme`, `html[dark]`, theme classes, dark backgrounds).
+*   `popup.html` / `popup.js`: Popup UI and per-tab status.
+*   `demo.html`: Local test page for inversion and the built-in dark section (should stay unchanged).
+*   `npm test`: Unit tests for color parsing and dark-detection hints.
 
 ## Privacy
 

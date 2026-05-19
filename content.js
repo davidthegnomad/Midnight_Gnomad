@@ -1,72 +1,137 @@
+import { evaluateDarkHints, isNativeDarkSite } from './lib/darkDetect.js';
+
 const STYLE_ID = 'midnight-gnomad-style';
+const SKIP_ATTR = 'data-midnight-gnomad-skip';
 
-const applyTheme = (shouldEnable) => {
-    let styleTag = document.getElementById(STYLE_ID);
+const INVERT_CSS = `
+  html {
+    filter: invert(1) hue-rotate(180deg) !important;
+    background-color: #fff !important;
+  }
+  img, picture, video, canvas, iframe, embed, object, svg image {
+    filter: invert(1) hue-rotate(180deg) !important;
+  }
+`;
 
-    if (shouldEnable && !styleTag) {
-        styleTag = document.createElement('style');
-        styleTag.id = STYLE_ID;
-        styleTag.textContent = `
-      html { filter: invert(1) hue-rotate(180deg) !important; background: #fff !important; }
-      img, video, iframe, canvas, [style*="background-image"] { 
-        filter: invert(1) hue-rotate(180deg) !important; 
-      }
-    `;
-        document.documentElement.appendChild(styleTag);
-    } else if (!shouldEnable && styleTag) {
-        styleTag.remove();
+let reconcileTimer = null;
+let themeObserver = null;
+
+function applyTheme(shouldEnable) {
+  const html = document.documentElement;
+  let styleTag = document.getElementById(STYLE_ID);
+
+  if (shouldEnable && !styleTag) {
+    styleTag = document.createElement('style');
+    styleTag.id = STYLE_ID;
+    styleTag.textContent = INVERT_CSS;
+    html.appendChild(styleTag);
+    html.removeAttribute(SKIP_ATTR);
+  } else if (!shouldEnable && styleTag) {
+    styleTag.remove();
+  }
+}
+
+function markNativeDarkSkip(isSkipped) {
+  if (isSkipped) {
+    document.documentElement.setAttribute(SKIP_ATTR, 'native-dark');
+  } else {
+    document.documentElement.removeAttribute(SKIP_ATTR);
+  }
+}
+
+/** Fast check before body exists (document_start). */
+function isNativeDarkEarly() {
+  const html = document.documentElement;
+  const htmlStyle = document.defaultView?.getComputedStyle(html);
+
+  const hint = evaluateDarkHints({
+    colorSchemeMeta: document.querySelector('meta[name="color-scheme"]')?.content || '',
+    themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
+    htmlColorScheme: htmlStyle?.colorScheme || '',
+    htmlClass: html.className || '',
+    htmlDataTheme: html.getAttribute('data-theme') || '',
+    htmlDataColorMode: html.getAttribute('data-color-mode') || '',
+    htmlHasDarkAttr: html.hasAttribute('dark'),
+    htmlBg: htmlStyle?.backgroundColor || '',
+    htmlColor: htmlStyle?.color || '',
+  });
+
+  return hint === true;
+}
+
+function reconcile() {
+  chrome.storage.local.get(['enabled', 'blacklist'], (res) => {
+    const domain = window.location.hostname;
+    const isBlacklisted = (res.blacklist || []).includes(domain);
+    const isEnabled = res.enabled !== false;
+
+    if (!isEnabled || isBlacklisted) {
+      applyTheme(false);
+      markNativeDarkSkip(false);
+      return;
     }
-};
 
-const isDark = (colorStr) => {
-    if (!colorStr) return false;
-    const match = colorStr.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (!match) return false;
-    const [_, r, g, b] = match.map(Number);
-    // Brightness formula
-    return ((r * 299 + g * 587 + b * 114) / 1000) < 128;
-};
-
-const checkAndApply = () => {
-    chrome.storage.local.get(['enabled', 'blacklist'], (res) => {
-        const domain = window.location.hostname;
-        const isBlacklisted = (res.blacklist || []).includes(domain);
-        const isEnabled = res.enabled !== false;
-
-        if (!isEnabled || isBlacklisted) {
-            applyTheme(false);
-            return;
-        }
-
-        // Heuristic: If body is explicitly strict dark, don't invert
-        if (document.body) {
-            const bg = window.getComputedStyle(document.body).backgroundColor;
-            // If body is dark (opacity > 0), disable
-            if (bg && bg !== 'rgba(0, 0, 0, 0)' && isDark(bg)) {
-                // Site is native dark mode
-                applyTheme(false);
-                return;
-            }
-        }
-
-        // Default to enabled if no strong signal to disable
-        applyTheme(true);
-    });
-};
-
-// Initial run
-checkAndApply();
-
-// Re-check when DOM is ready (to catch body styles)
-window.addEventListener('DOMContentLoaded', checkAndApply);
-window.addEventListener('load', checkAndApply);
-
-// Listen for instant toggles from popup.js
-chrome.runtime.onMessage.addListener((msg) => {
-    if (msg.type === 'TOGGLE') {
-        applyTheme(msg.enabled);
+    if (isNativeDarkSite() === true || isNativeDarkEarly()) {
+      applyTheme(false);
+      markNativeDarkSkip(true);
+      return;
     }
+
+    applyTheme(true);
+    markNativeDarkSkip(false);
+  });
+}
+
+function scheduleReconcile() {
+  clearTimeout(reconcileTimer);
+  reconcileTimer = setTimeout(reconcile, 120);
+}
+
+function startThemeObserver() {
+  if (themeObserver) return;
+
+  const config = {
+    attributes: true,
+    attributeFilter: ['class', 'dark', 'data-theme', 'data-color-mode', 'data-bs-theme', 'style'],
+  };
+
+  themeObserver = new MutationObserver(scheduleReconcile);
+  themeObserver.observe(document.documentElement, config);
+
+  if (document.body) {
+    themeObserver.observe(document.body, config);
+  }
+}
+
+// document_start: never flash invert on pages already dark
+if (!isNativeDarkEarly()) {
+  applyTheme(true);
+}
+
+reconcile();
+
+document.addEventListener('DOMContentLoaded', () => {
+  reconcile();
+  startThemeObserver();
 });
 
-// Listen for system theme changes
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', checkAndApply);
+window.addEventListener('load', reconcile);
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === 'GET_STATUS') {
+    const nativeDark = isNativeDarkSite() === true || isNativeDarkEarly();
+    sendResponse({
+      nativeDark,
+      inverted: Boolean(document.getElementById(STYLE_ID)),
+    });
+    return true;
+  }
+
+  if (msg.type === 'RECONCILE') {
+    reconcile();
+    sendResponse({ ok: true });
+    return true;
+  }
+
+  return false;
+});

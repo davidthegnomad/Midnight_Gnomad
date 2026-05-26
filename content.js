@@ -8,7 +8,7 @@ const INVERT_CSS = `
     filter: invert(1) hue-rotate(180deg) !important;
     background-color: #fff !important;
   }
-  img, picture, video, canvas, iframe, embed, object, svg image {
+  img, picture, video, canvas, iframe, embed, object, svg image, .midnight-reinvert {
     filter: invert(1) hue-rotate(180deg) !important;
   }
 `;
@@ -103,6 +103,42 @@ function startThemeObserver() {
   }
 }
 
+let bgObserver = null;
+
+function checkNodeForBackground(node) {
+  if (node.nodeType !== 1) return; // Only element nodes
+  const skipTags = ['IMG', 'PICTURE', 'VIDEO', 'IFRAME', 'CANVAS', 'SVG'];
+  if (skipTags.includes(node.tagName)) return;
+
+  const style = window.getComputedStyle(node);
+  if (style.backgroundImage && style.backgroundImage !== 'none' && style.backgroundImage.startsWith('url(')) {
+    node.classList.add('midnight-reinvert');
+  }
+}
+
+function startBackgroundObserver() {
+  if (bgObserver) return;
+
+  bgObserver = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      mutation.addedNodes.forEach(node => {
+        checkNodeForBackground(node);
+        if (node.nodeType === 1) {
+          node.querySelectorAll('*').forEach(checkNodeForBackground);
+        }
+      });
+    }
+  });
+
+  bgObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+
+  // Initial check
+  document.querySelectorAll('*').forEach(checkNodeForBackground);
+}
+
 // document_start: never flash invert on pages already dark
 if (!isNativeDarkEarly()) {
   applyTheme(true);
@@ -113,6 +149,7 @@ reconcile();
 document.addEventListener('DOMContentLoaded', () => {
   reconcile();
   startThemeObserver();
+  startBackgroundObserver();
 });
 
 window.addEventListener('load', reconcile);
